@@ -1,4 +1,5 @@
 use crate::pitch::{build_event, detect_pitch};
+use crate::settings::{A4Handle, A4State};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, Sample, SizedSample};
 use ringbuf::traits::{Consumer, Producer, Split};
@@ -8,7 +9,7 @@ use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 pub struct AudioState {
     capture: Mutex<Option<Capture>>,
@@ -92,7 +93,7 @@ pub fn start_capture(
         }
     }
 
-    let _ = app.emit("pitch", build_event(None, 0.0, 0.0, 0));
+    let _ = app.emit("pitch", build_event(None, 0.0, 0.0, 0, 440.0));
 
     let host = cpal::default_host();
     let device = match device {
@@ -157,9 +158,10 @@ pub fn start_capture(
     let stop = Arc::new(AtomicBool::new(false));
     let stop_thread = stop.clone();
     let app_thread = app.clone();
+    let a4 = app.state::<A4State>().handle();
     std::thread::Builder::new()
         .name("pitch-analysis".to_string())
-        .spawn(move || analysis_loop(consumer, sample_rate, stop_thread, app_thread))
+        .spawn(move || analysis_loop(consumer, sample_rate, stop_thread, app_thread, a4))
         .map_err(|error| error.to_string())?;
 
     let mut guard = state
@@ -187,7 +189,7 @@ pub fn stop_capture(app: AppHandle, state: State<'_, AudioState>) -> Result<(), 
         drop(capture.stream);
     }
 
-    let _ = app.emit("pitch", build_event(None, 0.0, 0.0, 0));
+    let _ = app.emit("pitch", build_event(None, 0.0, 0.0, 0, 440.0));
 
     Ok(())
 }
@@ -238,6 +240,7 @@ fn analysis_loop(
     sample_rate: u32,
     stop: Arc<AtomicBool>,
     app: AppHandle,
+    a4: A4Handle,
 ) {
     let window = ((sample_rate as f32 * 0.043).round() as usize).clamp(1024, 2048);
     let hop = (window / 4).max(128);
@@ -277,7 +280,13 @@ fn analysis_loop(
                 .unwrap_or(true);
 
             if should_emit {
-                let event = build_event(smoothed, result.confidence, result.rms, sample_rate);
+                let event = build_event(
+                    smoothed,
+                    result.confidence,
+                    result.rms,
+                    sample_rate,
+                    a4.get(),
+                );
                 let _ = app.emit("pitch", event);
                 last_emit = Some(Instant::now());
             }

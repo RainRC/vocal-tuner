@@ -170,6 +170,7 @@ pub fn setup_shortcuts(app: &tauri::App) -> tauri::Result<()> {
 
 pub fn position_overlay(app: &tauri::App) {
     if let Some(overlay) = app.get_webview_window("overlay") {
+        let _ = overlay.set_background_color(Some(tauri::window::Color(0, 0, 0, 0)));
         if let Ok(Some(monitor)) = overlay.current_monitor() {
             let monitor_size = monitor.size();
             let monitor_position = monitor.position();

@@ -5,14 +5,23 @@
 Real-time vocal pitch monitor for Windows 11: microphone → pitch detection →
 note and cents overlay, with MIDI output to a DAW planned.
 
-**Status:** Demo 2 — transparent always-on-top overlay, tray icon, global
-hotkeys, and click-through. MIDI output is still deferred.
+**Status:** Demo 3 — A4 calibration, pitch history, overlay transparency fix,
+and continuous-curvature corners. MIDI output is still deferred.
 
 **Demo 0 installer:** [v0.1.0-demo0](https://github.com/RainRC/vocal-tuner/releases/tag/v0.1.0-demo0)
 
 **Demo 1 installer:** [v0.2.1-demo1](https://github.com/RainRC/vocal-tuner/releases/tag/v0.2.1-demo1)
 
 **Demo 2 installer:** [v0.3.0-demo2](https://github.com/RainRC/vocal-tuner/releases/tag/v0.3.0-demo2)
+
+## Demo 3 features
+
+- A4 reference calibration (400–480 Hz, default 440 Hz), persisted locally
+- Pitch history strip in the main window
+- Overlay transparency fix: removed `noRedirectionBitmap`, set the WebView2
+  background to fully transparent, and removed the clipped outer shadow
+- Continuous-curvature corners via CSS `corner-shape: squircle` (WebView2 159+)
+- Main window height adjusted for the settings and history panels
 
 ## Demo 2 features
 
@@ -76,8 +85,8 @@ See the **Actions** tab for downloadable artifacts.
 
 1. Demo 0 — Tauri shell and cloud build pipeline (done)
 2. Demo 1 — microphone capture, YIN pitch detection, note + cents display (done)
-3. Demo 2 — transparent always-on-top overlay, tray icon, global hotkeys (current)
-4. Demo 3 — smoothing, calibration, pitch history, settings
+3. Demo 2 — transparent always-on-top overlay, tray icon, global hotkeys (done)
+4. Demo 3 — A4 calibration, pitch history, overlay visual fixes (current)
 5. Later — virtual MIDI output (loopMIDI / Windows MIDI Services) to FL Studio
 
 ## License

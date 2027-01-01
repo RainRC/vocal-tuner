@@ -42,6 +42,9 @@ function MainWindow() {
   const [error, setError] = useState<string | null>(null);
   const [pitch, setPitch] = useState<PitchEvent | null>(null);
   const [captureInfo, setCaptureInfo] = useState<CaptureInfo | null>(null);
+  const [history, setHistory] = useState<number[]>([]);
+  const [a4, setA4] = useState(440);
+  const [a4Input, setA4Input] = useState("440.0");
 
   useEffect(() => {
     let unlistenPitch: UnlistenFn | undefined;
@@ -52,7 +55,13 @@ function MainWindow() {
       try {
         const [deviceList, pitchListener, errorListener] = await Promise.all([
           invoke<InputDevices>("list_input_devices"),
-          listen<PitchEvent>("pitch", (event) => setPitch(event.payload)),
+          listen<PitchEvent>("pitch", (event) => {
+            setPitch(event.payload);
+            setHistory((previous) => {
+              const value = event.payload.cents;
+              return [...previous, value == null ? Number.NaN : value].slice(-160);
+            });
+          }),
           listen<string>("audio-error", (event) => setError(event.payload)),
         ]);
 
@@ -93,6 +102,26 @@ function MainWindow() {
     };
   }, []);
 
+  useEffect(() => {
+    const saved = Number(localStorage.getItem("vocal-tuner-a4"));
+    const hasSaved = Number.isFinite(saved) && saved >= 400 && saved <= 480;
+
+    const load = async () => {
+      try {
+        const value = hasSaved ? saved : await invoke<number>("get_a4");
+        if (hasSaved) {
+          await invoke("set_a4", { a4: value });
+        }
+        setA4(value);
+        setA4Input(value.toFixed(1));
+      } catch (reason) {
+        setError(String(reason));
+      }
+    };
+
+    void load();
+  }, []);
+
   async function toggleListening() {
     setBusy(true);
     setError(null);
@@ -103,11 +132,13 @@ function MainWindow() {
         setListening(false);
         setPitch(null);
         setCaptureInfo(null);
+        setHistory([]);
       } else {
         const info = await invoke<CaptureInfo>("start_capture", {
           device: device || null,
         });
         setCaptureInfo(info);
+        setHistory([]);
         setListening(true);
       }
     } catch (reason) {
@@ -124,6 +155,24 @@ function MainWindow() {
     setError(null);
     try {
       await invoke(command);
+    } catch (reason) {
+      setError(String(reason));
+    }
+  }
+
+  async function commitA4(nextValue?: number) {
+    const raw = nextValue ?? Number(a4Input);
+    if (!Number.isFinite(raw)) {
+      setA4Input(a4.toFixed(1));
+      return;
+    }
+
+    const value = Math.min(480, Math.max(400, raw));
+    setA4Input(value.toFixed(1));
+    try {
+      await invoke("set_a4", { a4: value });
+      setA4(value);
+      localStorage.setItem("vocal-tuner-a4", String(value));
     } catch (reason) {
       setError(String(reason));
     }
@@ -156,7 +205,7 @@ function MainWindow() {
             <span className="brand-name">VocalTuner</span>
           </div>
           <span className={`badge${listening ? " badge--live" : ""}`}>
-            {listening ? "Demo 2 · live mic" : "Demo 2 · mic idle"}
+            {listening ? "Demo 3 · live mic" : "Demo 3 · mic idle"}
           </span>
         </header>
 
@@ -209,6 +258,35 @@ function MainWindow() {
           </button>
         </div>
 
+        <div className="settings-row">
+          <label className="a4-setting">
+            <span className="setting-label">A4</span>
+            <input
+              type="number"
+              min="400"
+              max="480"
+              step="0.1"
+              value={a4Input}
+              onChange={(event) => setA4Input(event.target.value)}
+              onBlur={() => void commitA4()}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.currentTarget.blur();
+                }
+              }}
+              aria-label="A4 reference frequency"
+            />
+            <span className="setting-unit">Hz</span>
+          </label>
+          <button
+            type="button"
+            className="ghost-button"
+            onClick={() => void commitA4(440)}
+          >
+            Reset
+          </button>
+        </div>
+
         <div className="tuner">
           <div className="note-row">
             <span
@@ -253,6 +331,8 @@ function MainWindow() {
             </div>
           </div>
         </div>
+
+        <PitchHistory values={history} />
 
         <footer className="footer">
           <span className={`footer-status${error ? " footer-status--error" : ""}`}>
@@ -345,6 +425,40 @@ function Overlay() {
         </div>
       </section>
     </main>
+  );
+}
+
+function PitchHistory({ values }: { values: number[] }) {
+  const width = 400;
+  const height = 44;
+  const mid = height / 2;
+  const points = values.map((value, index) => {
+    if (!Number.isFinite(value)) {
+      return null;
+    }
+    const x = values.length <= 1 ? width : (index / (values.length - 1)) * width;
+    const y = mid - (Math.max(-50, Math.min(50, value)) / 50) * (mid - 5);
+    return { x, y };
+  });
+
+  let path = "";
+  let penDown = false;
+  for (const point of points) {
+    if (!point) {
+      penDown = false;
+      continue;
+    }
+    path += `${penDown ? "L" : "M"}${point.x.toFixed(1)} ${point.y.toFixed(1)} `;
+    penDown = true;
+  }
+
+  return (
+    <div className="history" aria-hidden="true">
+      <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none">
+        <line x1="0" y1={mid} x2={width} y2={mid} className="history-mid" />
+        {path ? <path d={path} className="history-line" /> : null}
+      </svg>
+    </div>
   );
 }
 

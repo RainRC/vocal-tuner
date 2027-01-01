@@ -22,10 +22,11 @@ pub fn build_event(
     confidence: f32,
     rms: f32,
     sample_rate: u32,
+    a4: f32,
 ) -> PitchEvent {
     match frequency {
         Some(freq) => {
-            let midi = midi_from_frequency(freq);
+            let midi = midi_from_frequency(freq, a4);
             let nearest = midi.round();
             let cents = (midi - nearest) * 100.0;
             PitchEvent {
@@ -50,8 +51,8 @@ pub fn build_event(
     }
 }
 
-fn midi_from_frequency(frequency: f32) -> f32 {
-    69.0 + 12.0 * (frequency / 440.0).log2()
+fn midi_from_frequency(frequency: f32, a4: f32) -> f32 {
+    69.0 + 12.0 * (frequency / a4).log2()
 }
 
 fn note_name(midi: i32) -> String {
@@ -192,7 +193,7 @@ mod tests {
                 (detected - frequency).abs() < 1.0,
                 "expected {frequency} Hz, got {detected} Hz"
             );
-            let event = build_event(Some(detected), result.confidence, result.rms, 48_000);
+            let event = build_event(Some(detected), result.confidence, result.rms, 48_000, 440.0);
             assert_eq!(event.note.as_deref(), Some(expected_note));
         }
     }
@@ -212,7 +213,13 @@ mod tests {
                 (detected - frequency).abs() < 1.0,
                 "expected {frequency} Hz at {sample_rate} Hz, got {detected} Hz"
             );
-            let event = build_event(Some(detected), result.confidence, result.rms, sample_rate);
+            let event = build_event(
+                Some(detected),
+                result.confidence,
+                result.rms,
+                sample_rate,
+                440.0,
+            );
             assert_eq!(event.note.as_deref(), Some(expected_note));
         }
     }
@@ -233,8 +240,15 @@ mod tests {
 
     #[test]
     fn cents_are_relative_to_nearest_note() {
-        let event = build_event(Some(452.0), 1.0, 0.5, 48_000);
+        let event = build_event(Some(452.0), 1.0, 0.5, 48_000, 440.0);
         assert_eq!(event.note.as_deref(), Some("A4"));
         assert!((event.cents.unwrap() - 46.58).abs() < 0.2);
+    }
+
+    #[test]
+    fn a4_calibration_changes_the_reference() {
+        let event = build_event(Some(442.0), 1.0, 0.5, 48_000, 442.0);
+        assert_eq!(event.note.as_deref(), Some("A4"));
+        assert!(event.cents.unwrap().abs() < 0.1);
     }
 }
