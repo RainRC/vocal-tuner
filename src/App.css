@@ -107,10 +107,10 @@ input:focus-visible {
   display: flex;
   flex: 0 0 240px;
   flex-direction: column;
-  gap: 20px;
+  gap: 14px;
   width: 240px;
   height: 100%;
-  padding: 20px 16px 16px;
+  padding: 18px 16px 14px;
   overflow-y: auto;
   border-right: 1px solid var(--separator);
   background: var(--bg-sidebar);
@@ -151,7 +151,7 @@ input:focus-visible {
 .sidebar-section {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .section-title {
@@ -180,6 +180,36 @@ input:focus-visible {
 .field-label {
   color: var(--secondary);
   font-size: 11px;
+}
+
+.field-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.icon-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--separator);
+  border-radius: 6px;
+  corner-shape: squircle;
+  background: transparent;
+  color: var(--secondary);
+}
+
+.icon-button:hover:not(:disabled) {
+  background: var(--bg-control);
+  color: var(--label);
+}
+
+.icon-button:disabled {
+  opacity: 0.4;
 }
 
 .select-wrap {
@@ -371,8 +401,22 @@ input:focus-visible {
   transform: translateX(15px);
 }
 
+.switch-row input:disabled + .switch {
+  opacity: 0.45;
+}
+
 .switch-row input:focus-visible + .switch {
   box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.midi-hint {
+  color: var(--tertiary);
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.midi-hint--error {
+  color: var(--red);
 }
 
 .sidebar-footer {

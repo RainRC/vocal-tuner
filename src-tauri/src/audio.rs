@@ -1,3 +1,4 @@
+use crate::midi::MidiState;
 use crate::pitch::{build_event, detect_pitch};
 use crate::settings::{A4Handle, A4State};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
@@ -94,6 +95,9 @@ pub fn start_capture(
     }
 
     let _ = app.emit("pitch", build_event(None, 0.0, 0.0, 0, 440.0));
+    if let Some(midi) = app.try_state::<MidiState>() {
+        midi.send_pitch(None, None);
+    }
 
     let host = cpal::default_host();
     let device = match device {
@@ -190,6 +194,9 @@ pub fn stop_capture(app: AppHandle, state: State<'_, AudioState>) -> Result<(), 
     }
 
     let _ = app.emit("pitch", build_event(None, 0.0, 0.0, 0, 440.0));
+    if let Some(midi) = app.try_state::<MidiState>() {
+        midi.send_pitch(None, None);
+    }
 
     Ok(())
 }
@@ -287,6 +294,9 @@ fn analysis_loop(
                     sample_rate,
                     a4.get(),
                 );
+                if let Some(midi) = app.try_state::<MidiState>() {
+                    midi.send_pitch(event.midi, event.cents);
+                }
                 let _ = app.emit("pitch", event);
                 last_emit = Some(Instant::now());
             }

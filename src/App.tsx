@@ -3,12 +3,14 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import {
   AudioWaveform,
+  Cable,
   History,
   Keyboard,
   Layers,
   Mic,
   MousePointer2,
   Play,
+  RotateCw,
   SlidersHorizontal,
   Square,
 } from "lucide-react";
@@ -29,6 +31,14 @@ type CaptureInfo = {
   device: string;
   sample_rate: number;
   channels: number;
+};
+
+type MidiStatus = {
+  connected: boolean;
+  port: string | null;
+  channel: number;
+  velocity: number;
+  bend_range: number;
 };
 
 type PitchEvent = {
@@ -57,6 +67,11 @@ function MainWindow() {
   const [a4, setA4] = useState(440);
   const [a4Input, setA4Input] = useState("440.0");
   const [showOverlayHistory, setShowOverlayHistory] = useState(true);
+  const [midiPorts, setMidiPorts] = useState<string[]>([]);
+  const [midiPort, setMidiPort] = useState("");
+  const [midiConnected, setMidiConnected] = useState(false);
+  const [midiBusy, setMidiBusy] = useState(false);
+  const [midiError, setMidiError] = useState<string | null>(null);
 
   useEffect(() => {
     let unlistenPitch: UnlistenFn | undefined;
@@ -132,6 +147,36 @@ function MainWindow() {
     };
 
     void load();
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const load = async () => {
+      try {
+        const [ports, status] = await Promise.all([
+          invoke<string[]>("list_midi_outputs"),
+          invoke<MidiStatus>("get_midi_status"),
+        ]);
+        if (cancelled) {
+          return;
+        }
+        setMidiPorts(ports);
+        const preferred =
+          ports.find((name) => /loopmidi/i.test(name)) ?? ports[0] ?? "";
+        setMidiPort(status.connected && status.port ? status.port : preferred);
+        setMidiConnected(status.connected);
+      } catch (reason) {
+        if (!cancelled) {
+          setMidiError(String(reason));
+        }
+      }
+    };
+
+    void load();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -219,6 +264,57 @@ function MainWindow() {
     } catch (reason) {
       setShowOverlayHistory(!visible);
       setError(String(reason));
+    }
+  }
+
+  async function refreshMidiPorts() {
+    setMidiError(null);
+    try {
+      const ports = await invoke<string[]>("list_midi_outputs");
+      setMidiPorts(ports);
+      if (!ports.includes(midiPort)) {
+        setMidiPort(ports.find((name) => /loopmidi/i.test(name)) ?? ports[0] ?? "");
+      }
+    } catch (reason) {
+      setMidiError(String(reason));
+    }
+  }
+
+  async function setMidiEnabled(enabled: boolean) {
+    if (enabled) {
+      if (!midiPort) {
+        setMidiError("Select a MIDI output port.");
+        return;
+      }
+
+      setMidiBusy(true);
+      setMidiError(null);
+      try {
+        const status = await invoke<MidiStatus>("connect_midi", {
+          port: midiPort,
+          channel: 1,
+          velocity: 100,
+          bendRange: 2.0,
+        });
+        setMidiConnected(status.connected);
+        setMidiPort(status.port ?? midiPort);
+      } catch (reason) {
+        setMidiConnected(false);
+        setMidiError(String(reason));
+      } finally {
+        setMidiBusy(false);
+      }
+    } else {
+      setMidiBusy(true);
+      setMidiError(null);
+      try {
+        const status = await invoke<MidiStatus>("disconnect_midi");
+        setMidiConnected(status.connected);
+      } catch (reason) {
+        setMidiError(String(reason));
+      } finally {
+        setMidiBusy(false);
+      }
     }
   }
 
@@ -345,6 +441,65 @@ function MainWindow() {
             <MousePointer2 size={13} />
             Click-through
           </button>
+        </div>
+
+        <div className="sidebar-section">
+          <SectionTitle icon={<Cable size={12} />}>MIDI</SectionTitle>
+          <label className="switch-row">
+            <span>MIDI output</span>
+            <input
+              type="checkbox"
+              checked={midiConnected}
+              disabled={midiBusy || (!midiConnected && midiPorts.length === 0)}
+              onChange={(event) => void setMidiEnabled(event.target.checked)}
+            />
+            <span className="switch" aria-hidden="true" />
+          </label>
+          <div className="field">
+            <div className="field-row">
+              <span className="field-label">Output port</span>
+              <button
+                type="button"
+                className="icon-button"
+                onClick={() => void refreshMidiPorts()}
+                disabled={midiConnected || midiBusy}
+                title="Refresh MIDI outputs"
+                aria-label="Refresh MIDI outputs"
+              >
+                <RotateCw size={12} />
+              </button>
+            </div>
+            <span className="select-wrap">
+              <select
+                value={midiPort}
+                onChange={(event) => setMidiPort(event.target.value)}
+                disabled={midiConnected || midiBusy || midiPorts.length === 0}
+                aria-label="MIDI output port"
+              >
+                {midiPorts.length === 0 ? (
+                  <option value="">No MIDI outputs</option>
+                ) : (
+                  midiPorts.map((port) => (
+                    <option key={port} value={port}>
+                      {port}
+                    </option>
+                  ))
+                )}
+              </select>
+            </span>
+          </div>
+          <div className={`midi-hint${midiError ? " midi-hint--error" : ""}`}>
+            {midiBusy
+              ? midiConnected
+                ? "Disconnecting…"
+                : "Connecting…"
+              : midiError ??
+                (midiConnected
+                  ? "Channel 1 · Velocity 100 · Bend ±2 st"
+                  : midiPorts.length === 0
+                    ? "Start loopMIDI, then refresh."
+                    : "Connect to send Note + Pitch Bend.")}
+          </div>
         </div>
 
         <footer className="sidebar-footer">
