@@ -5,8 +5,9 @@
 Real-time vocal pitch monitor for Windows 11: microphone → pitch detection →
 note and cents overlay, with MIDI output to a DAW planned.
 
-**Status:** Demo 3 — A4 calibration, pitch history, overlay transparency fix,
-and continuous-curvature corners. MIDI output is still deferred.
+**Status:** Demo 4 — native-style sidebar layout, system appearance, overlay
+pitch history curve, and a restrained Apple-inspired visual system. MIDI
+output is still deferred.
 
 **Demo 0 installer:** [v0.1.0-demo0](https://github.com/RainRC/vocal-tuner/releases/tag/v0.1.0-demo0)
 
@@ -15,6 +16,21 @@ and continuous-curvature corners. MIDI output is still deferred.
 **Demo 2 installer:** [v0.3.0-demo2](https://github.com/RainRC/vocal-tuner/releases/tag/v0.3.0-demo2)
 
 **Demo 3 installer:** [v0.4.0-demo3](https://github.com/RainRC/vocal-tuner/releases/tag/v0.4.0-demo3)
+
+## Demo 4 features
+
+- Main window rebuilt as a native-style sidebar + detail layout; no floating
+  rounded card on a background
+- System appearance support (dark and light) with neutral surfaces and one
+  interactive accent color
+- Lucide icon set, system font stack, macOS-style switches, fields, and buttons
+- Overlay pitch history curve:
+  - centered on y = 0, passing behind the note character
+  - horizontally aligned with the cents meter
+  - visibility controlled from the main window ("History in overlay")
+- Reduced-motion support for the needle animation
+- Resizable main window with native title bar; overlay remains a transparent
+  always-on-top panel
 
 ## Demo 3 features
 
@@ -88,8 +104,9 @@ See the **Actions** tab for downloadable artifacts.
 1. Demo 0 — Tauri shell and cloud build pipeline (done)
 2. Demo 1 — microphone capture, YIN pitch detection, note + cents display (done)
 3. Demo 2 — transparent always-on-top overlay, tray icon, global hotkeys (done)
-4. Demo 3 — A4 calibration, pitch history, overlay visual fixes (current)
-5. Later — virtual MIDI output (loopMIDI / Windows MIDI Services) to FL Studio
+4. Demo 3 — A4 calibration, pitch history, overlay visual fixes (done)
+5. Demo 4 — native-style redesign, system appearance, overlay pitch history (current)
+6. Demo 5 — virtual MIDI output (loopMIDI / Windows MIDI Services) to FL Studio
 
 ## License
 

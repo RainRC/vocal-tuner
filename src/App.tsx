@@ -1,6 +1,17 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import {
+  AudioWaveform,
+  History,
+  Keyboard,
+  Layers,
+  Mic,
+  MousePointer2,
+  Play,
+  SlidersHorizontal,
+  Square,
+} from "lucide-react";
 import { isOverlayWindow } from "./window";
 import "./App.css";
 
@@ -45,6 +56,7 @@ function MainWindow() {
   const [history, setHistory] = useState<number[]>([]);
   const [a4, setA4] = useState(440);
   const [a4Input, setA4Input] = useState("440.0");
+  const [showOverlayHistory, setShowOverlayHistory] = useState(true);
 
   useEffect(() => {
     let unlistenPitch: UnlistenFn | undefined;
@@ -122,6 +134,27 @@ function MainWindow() {
     void load();
   }, []);
 
+  useEffect(() => {
+    const saved = localStorage.getItem("vocal-tuner-overlay-history");
+    const hasSaved = saved === "true" || saved === "false";
+
+    const load = async () => {
+      try {
+        const value = hasSaved
+          ? saved === "true"
+          : await invoke<boolean>("get_overlay_history");
+        if (hasSaved) {
+          await invoke("set_overlay_history", { visible: value });
+        }
+        setShowOverlayHistory(value);
+      } catch (reason) {
+        setError(String(reason));
+      }
+    };
+
+    void load();
+  }, []);
+
   async function toggleListening() {
     setBusy(true);
     setError(null);
@@ -178,6 +211,17 @@ function MainWindow() {
     }
   }
 
+  async function updateOverlayHistory(visible: boolean) {
+    setShowOverlayHistory(visible);
+    try {
+      await invoke("set_overlay_history", { visible });
+      localStorage.setItem("vocal-tuner-overlay-history", String(visible));
+    } catch (reason) {
+      setShowOverlayHistory(!visible);
+      setError(String(reason));
+    }
+  }
+
   const centsValue = pitch?.cents ?? null;
   const hasPitch = pitch?.note != null && centsValue != null;
   const inTune = centsValue != null && Math.abs(centsValue) <= 5;
@@ -197,118 +241,161 @@ function MainWindow() {
   const needleRef = useAnimatedNeedle(centsValue, listening);
 
   return (
-    <main className="stage">
-      <section className="card">
-        <header className="topbar">
-          <div className="brand">
-            <span className="brand-mark" aria-hidden="true" />
-            <span className="brand-name">VocalTuner</span>
+    <div className="app-window">
+      <aside className="sidebar">
+        <header className="sidebar-header">
+          <div className="app-icon" aria-hidden="true">
+            <AudioWaveform size={18} strokeWidth={1.8} />
           </div>
-          <span className={`badge${listening ? " badge--live" : ""}`}>
-            {listening ? "Demo 3 · live mic" : "Demo 3 · mic idle"}
-          </span>
+          <div>
+            <div className="app-name">VocalTuner</div>
+            <div className="app-subtitle">Pitch monitor</div>
+          </div>
         </header>
 
-        <div className="controls">
-          <label className="device-select">
-            <span className="sr-only">Input device</span>
-            <select
-              value={device}
-              onChange={(event) => setDevice(event.target.value)}
-              disabled={listening || busy || devices.length === 0}
-              aria-label="Input device"
-            >
-              {devices.length === 0 ? (
-                <option value="">No microphone found</option>
-              ) : (
-                devices.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}
-                  </option>
-                ))
-              )}
-            </select>
+        <div className="sidebar-section">
+          <SectionTitle icon={<Mic size={12} />}>Input</SectionTitle>
+          <label className="field">
+            <span className="field-label">Microphone</span>
+            <span className="select-wrap">
+              <select
+                value={device}
+                onChange={(event) => setDevice(event.target.value)}
+                disabled={listening || busy || devices.length === 0}
+                aria-label="Input device"
+              >
+                {devices.length === 0 ? (
+                  <option value="">No microphone found</option>
+                ) : (
+                  devices.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.name}
+                    </option>
+                  ))
+                )}
+              </select>
+            </span>
           </label>
           <button
             type="button"
-            className={`start-button${listening ? " start-button--stop" : ""}`}
+            className="primary-button"
             onClick={toggleListening}
             disabled={busy || devices.length === 0}
           >
-            {busy ? "Working…" : listening ? "Stop" : "Start listening"}
+            {listening ? (
+              <Square size={13} strokeWidth={2} />
+            ) : (
+              <Play size={13} strokeWidth={2} />
+            )}
+            {busy ? "Working…" : listening ? "Stop listening" : "Start listening"}
           </button>
         </div>
 
-        <div className="overlay-actions">
+        <div className="sidebar-section">
+          <SectionTitle icon={<SlidersHorizontal size={12} />}>Tuning</SectionTitle>
+          <label className="field-inline">
+            <span className="field-inline-label">A4 reference</span>
+            <span className="number-field">
+              <input
+                type="number"
+                min="400"
+                max="480"
+                step="0.1"
+                value={a4Input}
+                onChange={(event) => setA4Input(event.target.value)}
+                onBlur={() => void commitA4()}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.currentTarget.blur();
+                  }
+                }}
+                aria-label="A4 reference frequency"
+              />
+              <span>Hz</span>
+            </span>
+          </label>
+          <label className="switch-row">
+            <span>History in overlay</span>
+            <input
+              type="checkbox"
+              checked={showOverlayHistory}
+              onChange={(event) => void updateOverlayHistory(event.target.checked)}
+            />
+            <span className="switch" aria-hidden="true" />
+          </label>
+        </div>
+
+        <div className="sidebar-section">
+          <SectionTitle icon={<Layers size={12} />}>Overlay</SectionTitle>
           <button
             type="button"
-            className="ghost-button"
+            className="secondary-button"
             onClick={() => void runOverlayCommand("toggle_overlay")}
             title="Ctrl+Alt+O"
           >
-            Overlay
+            <Layers size={13} />
+            Toggle overlay
           </button>
           <button
             type="button"
-            className="ghost-button"
+            className="secondary-button"
             onClick={() => void runOverlayCommand("toggle_overlay_click_through")}
             title="Ctrl+Alt+C"
           >
+            <MousePointer2 size={13} />
             Click-through
           </button>
         </div>
 
-        <div className="settings-row">
-          <label className="a4-setting">
-            <span className="setting-label">A4</span>
-            <input
-              type="number"
-              min="400"
-              max="480"
-              step="0.1"
-              value={a4Input}
-              onChange={(event) => setA4Input(event.target.value)}
-              onBlur={() => void commitA4()}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.currentTarget.blur();
-                }
-              }}
-              aria-label="A4 reference frequency"
-            />
-            <span className="setting-unit">Hz</span>
-          </label>
-          <button
-            type="button"
-            className="ghost-button"
-            onClick={() => void commitA4(440)}
-          >
-            Reset
-          </button>
-        </div>
+        <footer className="sidebar-footer">
+          <div className="shortcut-hint">
+            <Keyboard size={12} />
+            <span>Ctrl+Alt+O · Ctrl+Alt+C · Ctrl+Alt+M</span>
+          </div>
+          <div className="license">GPLv3</div>
+        </footer>
+      </aside>
 
-        <div className="tuner">
-          <div className="note-row">
+      <main className="content">
+        <header className="content-header">
+          <div>
+            <h1>Tuner</h1>
+            <p className={`content-subtitle${error ? " content-subtitle--error" : ""}`}>
+              {status}
+              {listening && sampleRateLabel ? ` · ${sampleRateLabel}` : ""}
+            </p>
+          </div>
+          <span className="status" aria-live="polite">
+            <span
+              className={`status-dot${
+                error ? " status-dot--error" : listening ? " status-dot--live" : ""
+              }`}
+            />
+            {listening ? "Live" : "Idle"}
+          </span>
+        </header>
+
+        <section className="tuner-panel" aria-label="Tuner">
+          <div className="note-line">
             <span
               className={`note${hasPitch ? "" : " note--idle"}`}
               aria-live="polite"
             >
               {note}
             </span>
-            <div className="frequency">
-              <span className="frequency-value">{frequency}</span>
-              <span className="frequency-unit">Hz</span>
-            </div>
           </div>
-
-          <div className="cents-row">
+          <div className="frequency">
+            <span className="frequency-value">{frequency}</span>
+            <span className="frequency-unit">Hz</span>
+          </div>
+          <div className="cents-line">
             <span
-              className={`cents-value${
+              className={`cents${
                 hasPitch
                   ? inTune
-                    ? " cents-value--in-tune"
+                    ? " cents--in-tune"
                     : ""
-                  : " cents-value--idle"
+                  : " cents--idle"
               }`}
             >
               {cents}
@@ -330,39 +417,57 @@ function MainWindow() {
               <span>+50</span>
             </div>
           </div>
-        </div>
+        </section>
 
-        <PitchHistory values={history} />
-
-        <footer className="footer">
-          <span className={`footer-status${error ? " footer-status--error" : ""}`}>
-            {status}
-            {listening && sampleRateLabel ? ` · ${sampleRateLabel}` : ""}
-          </span>
-          <span className="license">GPLv3</span>
-        </footer>
-      </section>
-    </main>
+        <section className="history-panel" aria-label="Pitch history">
+          <div className="history-title">
+            <History size={13} />
+            <span>Pitch history</span>
+          </div>
+          <div className="history">
+            <PitchCurve values={history} height={96} />
+          </div>
+        </section>
+      </main>
+    </div>
   );
 }
 
 function Overlay() {
   const [pitch, setPitch] = useState<PitchEvent | null>(null);
+  const [history, setHistory] = useState<number[]>([]);
+  const [showHistory, setShowHistory] = useState(true);
 
   useEffect(() => {
-    let unlisten: UnlistenFn | undefined;
+    let unlistenPitch: UnlistenFn | undefined;
+    let unlistenHistory: UnlistenFn | undefined;
     let cancelled = false;
 
     const setup = async () => {
       try {
-        const listener = await listen<PitchEvent>("pitch", (event) =>
-          setPitch(event.payload),
-        );
+        const [pitchListener, historyListener, visible] = await Promise.all([
+          listen<PitchEvent>("pitch", (event) => {
+            setPitch(event.payload);
+            setHistory((previous) => {
+              const value = event.payload.cents;
+              return [...previous, value == null ? Number.NaN : value].slice(-160);
+            });
+          }),
+          listen<boolean>("overlay-history-changed", (event) =>
+            setShowHistory(event.payload),
+          ),
+          invoke<boolean>("get_overlay_history"),
+        ]);
+
         if (cancelled) {
-          listener();
-        } else {
-          unlisten = listener;
+          pitchListener();
+          historyListener();
+          return;
         }
+
+        unlistenPitch = pitchListener;
+        unlistenHistory = historyListener;
+        setShowHistory(visible);
       } catch {
         // The overlay is decorative; the main window reports audio errors.
       }
@@ -372,12 +477,14 @@ function Overlay() {
 
     return () => {
       cancelled = true;
-      unlisten?.();
+      unlistenPitch?.();
+      unlistenHistory?.();
     };
   }, []);
 
   const centsValue = pitch?.cents ?? null;
   const hasPitch = pitch?.note != null && centsValue != null;
+  const inTune = centsValue != null && Math.abs(centsValue) <= 5;
   const note = pitch?.note ?? "—";
   const cents = centsValue != null ? formatCents(centsValue) : "—";
   const frequency =
@@ -389,27 +496,40 @@ function Overlay() {
       <section className="overlay-card">
         <header className="overlay-top" data-tauri-drag-region>
           <div className="overlay-brand" data-tauri-drag-region>
-            <span className="brand-mark" aria-hidden="true" />
+            <span className="brand-mark" aria-hidden="true">
+              <AudioWaveform size={12} strokeWidth={2} />
+            </span>
             <span className="overlay-brand-name">VocalTuner</span>
           </div>
-          <div className="overlay-cents-wrap">
-            <span
-              className={`overlay-cents${hasPitch ? "" : " overlay-cents--idle"}`}
-            >
-              {cents}
-            </span>
-            <span className="overlay-cents-unit">cents</span>
+          <div className="overlay-readout">
+            <div className="overlay-cents-wrap">
+              <span
+                className={`overlay-cents${
+                  hasPitch
+                    ? inTune
+                      ? " overlay-cents--in-tune"
+                      : ""
+                    : " overlay-cents--idle"
+                }`}
+              >
+                {cents}
+              </span>
+              <span className="overlay-cents-unit">cents</span>
+            </div>
+            <span className="overlay-frequency">{frequency}</span>
           </div>
         </header>
 
-        <div className="overlay-main">
+        <div className="overlay-plot">
+          {showHistory ? (
+            <PitchCurve values={history} height={112} className="overlay-curve" />
+          ) : null}
           <span
             className={`overlay-note${hasPitch ? "" : " overlay-note--idle"}`}
             aria-live="polite"
           >
             {note}
           </span>
-          <span className="overlay-frequency">{frequency}</span>
         </div>
 
         <div className="overlay-meter" aria-hidden="true">
@@ -428,9 +548,31 @@ function Overlay() {
   );
 }
 
-function PitchHistory({ values }: { values: number[] }) {
+function SectionTitle({
+  icon,
+  children,
+}: {
+  icon: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="section-title">
+      {icon}
+      <span>{children}</span>
+    </div>
+  );
+}
+
+function PitchCurve({
+  values,
+  height,
+  className,
+}: {
+  values: number[];
+  height: number;
+  className?: string;
+}) {
   const width = 400;
-  const height = 44;
   const mid = height / 2;
   const points = values.map((value, index) => {
     if (!Number.isFinite(value)) {
@@ -453,12 +595,15 @@ function PitchHistory({ values }: { values: number[] }) {
   }
 
   return (
-    <div className="history" aria-hidden="true">
-      <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none">
-        <line x1="0" y1={mid} x2={width} y2={mid} className="history-mid" />
-        {path ? <path d={path} className="history-line" /> : null}
-      </svg>
-    </div>
+    <svg
+      className={`pitch-curve${className ? ` ${className}` : ""}`}
+      viewBox={`0 0 ${width} ${height}`}
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <line x1="0" y1={mid} x2={width} y2={mid} className="pitch-curve-mid" />
+      {path ? <path d={path} className="pitch-curve-line" /> : null}
+    </svg>
   );
 }
 
@@ -466,10 +611,26 @@ function useAnimatedNeedle(targetCents: number | null, active: boolean) {
   const ref = useRef<HTMLSpanElement>(null);
   const targetRef = useRef<number | null>(null);
   const displayedRef = useRef(50);
+  const reducedMotion =
+    typeof window !== "undefined" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   useEffect(() => {
     targetRef.current = targetCents;
-  }, [targetCents]);
+    if (!reducedMotion) {
+      return;
+    }
+
+    const needle = ref.current;
+    if (!needle) {
+      return;
+    }
+
+    const position =
+      targetCents == null ? 50 : 50 + Math.max(-50, Math.min(50, targetCents));
+    displayedRef.current = position;
+    needle.style.left = `${position}%`;
+  }, [targetCents, reducedMotion]);
 
   useEffect(() => {
     const needle = ref.current;
@@ -477,9 +638,11 @@ function useAnimatedNeedle(targetCents: number | null, active: boolean) {
       return;
     }
 
-    if (!active) {
-      displayedRef.current = 50;
-      needle.style.left = "50%";
+    if (!active || reducedMotion) {
+      if (!active) {
+        displayedRef.current = 50;
+        needle.style.left = "50%";
+      }
       return;
     }
 
@@ -500,7 +663,7 @@ function useAnimatedNeedle(targetCents: number | null, active: boolean) {
 
     frame = requestAnimationFrame(animate);
     return () => cancelAnimationFrame(frame);
-  }, [active]);
+  }, [active, reducedMotion]);
 
   return ref;
 }

@@ -1,5 +1,5 @@
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use tauri::{AppHandle, Emitter, State};
 
 pub struct A4State {
@@ -47,4 +47,32 @@ pub fn set_a4(app: AppHandle, state: State<'_, A4State>, a4: f32) -> Result<f32,
     state.a4.store(a4.to_bits(), Ordering::Relaxed);
     let _ = app.emit("a4-changed", a4);
     Ok(a4)
+}
+
+pub struct OverlayHistoryState {
+    visible: AtomicBool,
+}
+
+impl Default for OverlayHistoryState {
+    fn default() -> Self {
+        Self {
+            visible: AtomicBool::new(true),
+        }
+    }
+}
+
+#[tauri::command]
+pub fn get_overlay_history(state: State<'_, OverlayHistoryState>) -> bool {
+    state.visible.load(Ordering::Relaxed)
+}
+
+#[tauri::command]
+pub fn set_overlay_history(
+    app: AppHandle,
+    state: State<'_, OverlayHistoryState>,
+    visible: bool,
+) -> Result<bool, String> {
+    state.visible.store(visible, Ordering::Relaxed);
+    let _ = app.emit("overlay-history-changed", visible);
+    Ok(visible)
 }
