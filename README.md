@@ -14,6 +14,8 @@ and continuous-curvature corners. MIDI output is still deferred.
 
 **Demo 2 installer:** [v0.3.0-demo2](https://github.com/RainRC/vocal-tuner/releases/tag/v0.3.0-demo2)
 
+**Demo 3 installer:** [v0.4.0-demo3](https://github.com/RainRC/vocal-tuner/releases/tag/v0.4.0-demo3)
+
 ## Demo 3 features
 
 - A4 reference calibration (400–480 Hz, default 440 Hz), persisted locally
