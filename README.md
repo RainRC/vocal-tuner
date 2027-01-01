@@ -12,6 +12,8 @@ hotkeys, and click-through. MIDI output is still deferred.
 
 **Demo 1 installer:** [v0.2.1-demo1](https://github.com/RainRC/vocal-tuner/releases/tag/v0.2.1-demo1)
 
+**Demo 2 installer:** [v0.3.0-demo2](https://github.com/RainRC/vocal-tuner/releases/tag/v0.3.0-demo2)
+
 ## Demo 2 features
 
 - Transparent, always-on-top, taskbar-free overlay window
