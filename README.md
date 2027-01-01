@@ -10,6 +10,8 @@ global overlay, tray icon, and MIDI output are not implemented yet.
 
 **Demo 0 installer:** [v0.1.0-demo0](https://github.com/RainRC/vocal-tuner/releases/tag/v0.1.0-demo0)
 
+**Demo 1 installer:** [v0.2.0-demo1](https://github.com/RainRC/vocal-tuner/releases/tag/v0.2.0-demo1)
+
 ## Demo 1 features
 
 - Enumerate input devices and pick the microphone
