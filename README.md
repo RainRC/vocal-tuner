@@ -9,6 +9,8 @@ note and cents overlay, with MIDI output to a DAW planned.
 tuner UI; microphone capture and YIN pitch detection come in Demo 1. MIDI
 output is intentionally deferred.
 
+**Demo 0 installer:** [v0.1.0-demo0](https://github.com/RainRC/vocal-tuner/releases/tag/v0.1.0-demo0)
+
 ## Tech stack
 
 - Tauri 2 (Rust + WebView2)
