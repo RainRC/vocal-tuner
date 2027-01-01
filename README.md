@@ -18,6 +18,8 @@ and Pitch Bend derived from the detected pitch and cents deviation.
 
 **Demo 4 installer:** [v0.5.0-demo4](https://github.com/RainRC/vocal-tuner/releases/tag/v0.5.0-demo4)
 
+**Demo 5 installer:** [v0.6.0-demo5](https://github.com/RainRC/vocal-tuner/releases/tag/v0.6.0-demo5)
+
 ## Demo 5 features
 
 - MIDI output section in the sidebar:
