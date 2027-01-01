@@ -289,15 +289,14 @@ body {
 .meter-needle {
   position: absolute;
   top: -7px;
+  left: 50%;
   width: 3px;
   height: 22px;
   border-radius: 999px;
   background: var(--accent);
   box-shadow: 0 0 16px rgba(139, 233, 198, 0.95);
   transform: translateX(-50%);
-  transition:
-    left 70ms linear,
-    opacity 0.2s ease;
+  transition: opacity 0.2s ease;
 }
 
 .meter-needle--idle {

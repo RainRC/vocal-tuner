@@ -198,6 +198,26 @@ mod tests {
     }
 
     #[test]
+    fn detects_notes_at_8k_and_96k() {
+        for (frequency, sample_rate, window, expected_note) in [
+            (82.41, 8_000, 1024, "E2"),
+            (440.0, 8_000, 1024, "A4"),
+            (261.63, 96_000, 2048, "C4"),
+            (440.0, 96_000, 2048, "A4"),
+        ] {
+            let samples = sine(frequency, sample_rate, window);
+            let result = detect_pitch(&samples, sample_rate);
+            let detected = result.frequency.expect("voiced signal");
+            assert!(
+                (detected - frequency).abs() < 1.0,
+                "expected {frequency} Hz at {sample_rate} Hz, got {detected} Hz"
+            );
+            let event = build_event(Some(detected), result.confidence, result.rms, sample_rate);
+            assert_eq!(event.note.as_deref(), Some(expected_note));
+        }
+    }
+
+    #[test]
     fn silence_is_unvoiced() {
         let samples = vec![0.0f32; 2048];
         assert!(detect_pitch(&samples, 48_000).frequency.is_none());

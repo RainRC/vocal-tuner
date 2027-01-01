@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import "./App.css";
@@ -37,6 +37,9 @@ function App() {
   const [error, setError] = useState<string | null>(null);
   const [pitch, setPitch] = useState<PitchEvent | null>(null);
   const [captureInfo, setCaptureInfo] = useState<CaptureInfo | null>(null);
+  const needleRef = useRef<HTMLSpanElement>(null);
+  const targetCentsRef = useRef<number | null>(null);
+  const displayedPositionRef = useRef(50);
 
   useEffect(() => {
     let unlistenPitch: UnlistenFn | undefined;
@@ -119,8 +122,6 @@ function App() {
   const note = pitch?.note ?? "—";
   const frequency = pitch?.frequency != null ? pitch.frequency.toFixed(2) : "—";
   const cents = centsValue != null ? formatCents(centsValue) : "—";
-  const needleLeft =
-    centsValue != null ? 50 + Math.max(-50, Math.min(50, centsValue)) : 50;
   const status = error
     ? error
     : listening
@@ -131,6 +132,42 @@ function App() {
   const sampleRateLabel = captureInfo
     ? `${(captureInfo.sample_rate / 1000).toFixed(1)} kHz`
     : null;
+
+  useEffect(() => {
+    targetCentsRef.current = centsValue;
+  }, [centsValue]);
+
+  useEffect(() => {
+    const needle = needleRef.current;
+    if (!needle) {
+      return;
+    }
+
+    if (!listening) {
+      displayedPositionRef.current = 50;
+      needle.style.left = "50%";
+      return;
+    }
+
+    let frame = 0;
+    let last = performance.now();
+
+    const animate = (now: number) => {
+      const elapsed = Math.min(64, now - last);
+      last = now;
+      const target = targetCentsRef.current;
+      const targetPosition =
+        target == null ? 50 : 50 + Math.max(-50, Math.min(50, target));
+      const alpha = 1 - Math.exp(-elapsed / 45);
+      displayedPositionRef.current +=
+        (targetPosition - displayedPositionRef.current) * alpha;
+      needle.style.left = `${displayedPositionRef.current}%`;
+      frame = requestAnimationFrame(animate);
+    };
+
+    frame = requestAnimationFrame(animate);
+    return () => cancelAnimationFrame(frame);
+  }, [listening]);
 
   return (
     <main className="stage">
@@ -208,8 +245,8 @@ function App() {
             <div className="meter-track">
               <span className="meter-center" />
               <span
+                ref={needleRef}
                 className={`meter-needle${hasPitch ? "" : " meter-needle--idle"}`}
-                style={{ left: `${needleLeft}%` }}
               />
             </div>
             <div className="meter-labels">

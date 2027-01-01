@@ -16,9 +16,11 @@ global overlay, tray icon, and MIDI output are not implemented yet.
 
 - Enumerate input devices and pick the microphone
 - Start/stop WASAPI capture via `cpal`
-- YIN pitch detection on a 2048-sample window (60–1200 Hz)
+- YIN pitch detection (60–1200 Hz)
 - Live note name, frequency, and cents display
-- 5-frame median smoothing, ~30 Hz UI updates
+- 5-frame median smoothing, 60 Hz pitch events
+- Needle interpolation via `requestAnimationFrame` (up to the display refresh rate)
+- Sample-rate-aware analysis window (1024 samples at 8 kHz, 2048 at 44.1–96 kHz)
 - Windows 11 x64, Tauri 2 + React
 
 Not yet: global always-on-top overlay, MIDI output, A4 calibration, note

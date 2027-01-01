@@ -1,6 +1,6 @@
 [package]
 name = "vocal-tuner"
-version = "0.2.0"
+version = "0.2.1"
 description = "Real-time vocal pitch monitor and MIDI overlay"
 authors = ["VocalTuner contributors"]
 license = "GPL-3.0-only"

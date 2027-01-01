@@ -202,7 +202,13 @@ where
     let error_app = app.clone();
     let error_callback = move |error: cpal::Error| {
         eprintln!("audio stream error: {error}");
-        let _ = error_app.emit("audio-error", error.to_string());
+        let kind = error.kind();
+        if !matches!(
+            kind,
+            cpal::ErrorKind::Xrun | cpal::ErrorKind::RealtimeDenied
+        ) {
+            let _ = error_app.emit("audio-error", error.to_string());
+        }
     };
 
     device
@@ -229,10 +235,10 @@ fn analysis_loop(
     stop: Arc<AtomicBool>,
     app: AppHandle,
 ) {
-    const WINDOW: usize = 2048;
-    const HOP: usize = 512;
+    let window = ((sample_rate as f32 * 0.043).round() as usize).clamp(1024, 2048);
+    let hop = (window / 4).max(128);
 
-    let mut buffer: Vec<f32> = Vec::with_capacity(WINDOW * 2);
+    let mut buffer: Vec<f32> = Vec::with_capacity(window * 2);
     let mut recent: VecDeque<f32> = VecDeque::with_capacity(5);
     let mut last_emit: Option<Instant> = None;
 
@@ -243,13 +249,13 @@ fn analysis_loop(
             received = true;
         }
 
-        if buffer.len() > WINDOW * 4 {
-            let drain = buffer.len() - WINDOW;
+        if buffer.len() > window * 4 {
+            let drain = buffer.len() - window;
             buffer.drain(..drain);
         }
 
-        while buffer.len() >= WINDOW {
-            let frame = &buffer[buffer.len() - WINDOW..];
+        while buffer.len() >= window {
+            let frame = &buffer[buffer.len() - window..];
             let result = detect_pitch(frame, sample_rate);
 
             if let Some(frequency) = result.frequency {
@@ -263,7 +269,7 @@ fn analysis_loop(
 
             let smoothed = median(&recent);
             let should_emit = last_emit
-                .map(|last| last.elapsed() >= Duration::from_millis(25))
+                .map(|last| last.elapsed() >= Duration::from_millis(16))
                 .unwrap_or(true);
 
             if should_emit {
@@ -272,7 +278,7 @@ fn analysis_loop(
                 last_emit = Some(Instant::now());
             }
 
-            buffer.drain(..HOP.min(buffer.len()));
+            buffer.drain(..hop.min(buffer.len()));
         }
 
         if !received {
