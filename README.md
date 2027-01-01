@@ -5,11 +5,22 @@
 Real-time vocal pitch monitor for Windows 11: microphone → pitch detection →
 note and cents overlay, with MIDI output to a DAW planned.
 
-**Status:** Demo 0 — build pipeline check. The app currently shows a static
-tuner UI; microphone capture and YIN pitch detection come in Demo 1. MIDI
-output is intentionally deferred.
+**Status:** Demo 1 — live microphone capture and YIN pitch detection. The
+global overlay, tray icon, and MIDI output are not implemented yet.
 
 **Demo 0 installer:** [v0.1.0-demo0](https://github.com/RainRC/vocal-tuner/releases/tag/v0.1.0-demo0)
+
+## Demo 1 features
+
+- Enumerate input devices and pick the microphone
+- Start/stop WASAPI capture via `cpal`
+- YIN pitch detection on a 2048-sample window (60–1200 Hz)
+- Live note name, frequency, and cents display
+- 5-frame median smoothing, ~30 Hz UI updates
+- Windows 11 x64, Tauri 2 + React
+
+Not yet: global always-on-top overlay, MIDI output, A4 calibration, note
+segmentation, pitch history.
 
 ## Tech stack
 
@@ -26,6 +37,12 @@ npm install
 npm run tauri dev
 ```
 
+Run the pitch tests:
+
+```powershell
+cargo test --manifest-path src-tauri/Cargo.toml --lib
+```
+
 ## Build
 
 ```powershell
@@ -37,8 +54,8 @@ See the **Actions** tab for downloadable artifacts.
 
 ## Roadmap
 
-1. Demo 0 — Tauri shell and cloud build pipeline (current)
-2. Demo 1 — microphone capture, YIN pitch detection, note + cents display
+1. Demo 0 — Tauri shell and cloud build pipeline (done)
+2. Demo 1 — microphone capture, YIN pitch detection, note + cents display (current)
 3. Demo 2 — transparent always-on-top overlay, tray icon, global hotkeys
 4. Demo 3 — smoothing, calibration, pitch history, settings
 5. Later — virtual MIDI output (loopMIDI / Windows MIDI Services) to FL Studio
