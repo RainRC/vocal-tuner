@@ -92,6 +92,8 @@ pub fn start_capture(
         }
     }
 
+    let _ = app.emit("pitch", build_event(None, 0.0, 0.0, 0));
+
     let host = cpal::default_host();
     let device = match device {
         Some(id) => {
@@ -174,7 +176,7 @@ pub fn start_capture(
 }
 
 #[tauri::command]
-pub fn stop_capture(state: State<'_, AudioState>) -> Result<(), String> {
+pub fn stop_capture(app: AppHandle, state: State<'_, AudioState>) -> Result<(), String> {
     let mut guard = state
         .capture
         .lock()
@@ -184,6 +186,8 @@ pub fn stop_capture(state: State<'_, AudioState>) -> Result<(), String> {
         capture.stop.store(true, Ordering::Relaxed);
         drop(capture.stream);
     }
+
+    let _ = app.emit("pitch", build_event(None, 0.0, 0.0, 0));
 
     Ok(())
 }

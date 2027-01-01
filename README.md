@@ -5,12 +5,26 @@
 Real-time vocal pitch monitor for Windows 11: microphone → pitch detection →
 note and cents overlay, with MIDI output to a DAW planned.
 
-**Status:** Demo 1 — live microphone capture and YIN pitch detection. The
-global overlay, tray icon, and MIDI output are not implemented yet.
+**Status:** Demo 2 — transparent always-on-top overlay, tray icon, global
+hotkeys, and click-through. MIDI output is still deferred.
 
 **Demo 0 installer:** [v0.1.0-demo0](https://github.com/RainRC/vocal-tuner/releases/tag/v0.1.0-demo0)
 
 **Demo 1 installer:** [v0.2.1-demo1](https://github.com/RainRC/vocal-tuner/releases/tag/v0.2.1-demo1)
+
+## Demo 2 features
+
+- Transparent, always-on-top, taskbar-free overlay window
+- Overlay shows note, cents, frequency, and an animated needle
+- Main window stays available for device selection and capture control
+- System tray icon with toggle overlay / click-through / show main / quit
+- Global hotkeys:
+  - `Ctrl+Alt+O` — toggle overlay
+  - `Ctrl+Alt+C` — toggle click-through
+  - `Ctrl+Alt+M` — show/focus the main window
+- Close-to-tray behavior: closing the main window hides it instead of quitting
+- Overlay is draggable by its top bar; click-through is toggled from the tray,
+  the main window, or the global hotkey
 
 ## Demo 1 features
 
@@ -59,8 +73,8 @@ See the **Actions** tab for downloadable artifacts.
 ## Roadmap
 
 1. Demo 0 — Tauri shell and cloud build pipeline (done)
-2. Demo 1 — microphone capture, YIN pitch detection, note + cents display (current)
-3. Demo 2 — transparent always-on-top overlay, tray icon, global hotkeys
+2. Demo 1 — microphone capture, YIN pitch detection, note + cents display (done)
+3. Demo 2 — transparent always-on-top overlay, tray icon, global hotkeys (current)
 4. Demo 3 — smoothing, calibration, pitch history, settings
 5. Later — virtual MIDI output (loopMIDI / Windows MIDI Services) to FL Studio
 

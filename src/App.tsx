@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import { isOverlayWindow } from "./window";
 import "./App.css";
 
 type InputDevice = {
@@ -30,6 +31,10 @@ type PitchEvent = {
 };
 
 function App() {
+  return isOverlayWindow ? <Overlay /> : <MainWindow />;
+}
+
+function MainWindow() {
   const [devices, setDevices] = useState<InputDevice[]>([]);
   const [device, setDevice] = useState("");
   const [listening, setListening] = useState(false);
@@ -37,9 +42,6 @@ function App() {
   const [error, setError] = useState<string | null>(null);
   const [pitch, setPitch] = useState<PitchEvent | null>(null);
   const [captureInfo, setCaptureInfo] = useState<CaptureInfo | null>(null);
-  const needleRef = useRef<HTMLSpanElement>(null);
-  const targetCentsRef = useRef<number | null>(null);
-  const displayedPositionRef = useRef(50);
 
   useEffect(() => {
     let unlistenPitch: UnlistenFn | undefined;
@@ -116,6 +118,17 @@ function App() {
     }
   }
 
+  async function runOverlayCommand(
+    command: "toggle_overlay" | "toggle_overlay_click_through",
+  ) {
+    setError(null);
+    try {
+      await invoke(command);
+    } catch (reason) {
+      setError(String(reason));
+    }
+  }
+
   const centsValue = pitch?.cents ?? null;
   const hasPitch = pitch?.note != null && centsValue != null;
   const inTune = centsValue != null && Math.abs(centsValue) <= 5;
@@ -132,42 +145,7 @@ function App() {
   const sampleRateLabel = captureInfo
     ? `${(captureInfo.sample_rate / 1000).toFixed(1)} kHz`
     : null;
-
-  useEffect(() => {
-    targetCentsRef.current = centsValue;
-  }, [centsValue]);
-
-  useEffect(() => {
-    const needle = needleRef.current;
-    if (!needle) {
-      return;
-    }
-
-    if (!listening) {
-      displayedPositionRef.current = 50;
-      needle.style.left = "50%";
-      return;
-    }
-
-    let frame = 0;
-    let last = performance.now();
-
-    const animate = (now: number) => {
-      const elapsed = Math.min(64, now - last);
-      last = now;
-      const target = targetCentsRef.current;
-      const targetPosition =
-        target == null ? 50 : 50 + Math.max(-50, Math.min(50, target));
-      const alpha = 1 - Math.exp(-elapsed / 45);
-      displayedPositionRef.current +=
-        (targetPosition - displayedPositionRef.current) * alpha;
-      needle.style.left = `${displayedPositionRef.current}%`;
-      frame = requestAnimationFrame(animate);
-    };
-
-    frame = requestAnimationFrame(animate);
-    return () => cancelAnimationFrame(frame);
-  }, [listening]);
+  const needleRef = useAnimatedNeedle(centsValue, listening);
 
   return (
     <main className="stage">
@@ -178,7 +156,7 @@ function App() {
             <span className="brand-name">VocalTuner</span>
           </div>
           <span className={`badge${listening ? " badge--live" : ""}`}>
-            {listening ? "Demo 1 · live mic" : "Demo 1 · mic idle"}
+            {listening ? "Demo 2 · live mic" : "Demo 2 · mic idle"}
           </span>
         </header>
 
@@ -209,6 +187,25 @@ function App() {
             disabled={busy || devices.length === 0}
           >
             {busy ? "Working…" : listening ? "Stop" : "Start listening"}
+          </button>
+        </div>
+
+        <div className="overlay-actions">
+          <button
+            type="button"
+            className="ghost-button"
+            onClick={() => void runOverlayCommand("toggle_overlay")}
+            title="Ctrl+Alt+O"
+          >
+            Overlay
+          </button>
+          <button
+            type="button"
+            className="ghost-button"
+            onClick={() => void runOverlayCommand("toggle_overlay_click_through")}
+            title="Ctrl+Alt+C"
+          >
+            Click-through
           </button>
         </div>
 
@@ -267,6 +264,131 @@ function App() {
       </section>
     </main>
   );
+}
+
+function Overlay() {
+  const [pitch, setPitch] = useState<PitchEvent | null>(null);
+
+  useEffect(() => {
+    let unlisten: UnlistenFn | undefined;
+    let cancelled = false;
+
+    const setup = async () => {
+      try {
+        const listener = await listen<PitchEvent>("pitch", (event) =>
+          setPitch(event.payload),
+        );
+        if (cancelled) {
+          listener();
+        } else {
+          unlisten = listener;
+        }
+      } catch {
+        // The overlay is decorative; the main window reports audio errors.
+      }
+    };
+
+    void setup();
+
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  }, []);
+
+  const centsValue = pitch?.cents ?? null;
+  const hasPitch = pitch?.note != null && centsValue != null;
+  const note = pitch?.note ?? "—";
+  const cents = centsValue != null ? formatCents(centsValue) : "—";
+  const frequency =
+    pitch?.frequency != null ? `${pitch.frequency.toFixed(2)} Hz` : "— Hz";
+  const needleRef = useAnimatedNeedle(centsValue, hasPitch);
+
+  return (
+    <main className="overlay-stage">
+      <section className="overlay-card">
+        <header className="overlay-top" data-tauri-drag-region>
+          <div className="overlay-brand" data-tauri-drag-region>
+            <span className="brand-mark" aria-hidden="true" />
+            <span className="overlay-brand-name">VocalTuner</span>
+          </div>
+          <div className="overlay-cents-wrap">
+            <span
+              className={`overlay-cents${hasPitch ? "" : " overlay-cents--idle"}`}
+            >
+              {cents}
+            </span>
+            <span className="overlay-cents-unit">cents</span>
+          </div>
+        </header>
+
+        <div className="overlay-main">
+          <span
+            className={`overlay-note${hasPitch ? "" : " overlay-note--idle"}`}
+            aria-live="polite"
+          >
+            {note}
+          </span>
+          <span className="overlay-frequency">{frequency}</span>
+        </div>
+
+        <div className="overlay-meter" aria-hidden="true">
+          <div className="overlay-meter-track">
+            <span className="overlay-meter-center" />
+            <span
+              ref={needleRef}
+              className={`overlay-meter-needle${
+                hasPitch ? "" : " overlay-meter-needle--idle"
+              }`}
+            />
+          </div>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function useAnimatedNeedle(targetCents: number | null, active: boolean) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const targetRef = useRef<number | null>(null);
+  const displayedRef = useRef(50);
+
+  useEffect(() => {
+    targetRef.current = targetCents;
+  }, [targetCents]);
+
+  useEffect(() => {
+    const needle = ref.current;
+    if (!needle) {
+      return;
+    }
+
+    if (!active) {
+      displayedRef.current = 50;
+      needle.style.left = "50%";
+      return;
+    }
+
+    let frame = 0;
+    let last = performance.now();
+
+    const animate = (now: number) => {
+      const elapsed = Math.min(64, now - last);
+      last = now;
+      const target = targetRef.current;
+      const targetPosition =
+        target == null ? 50 : 50 + Math.max(-50, Math.min(50, target));
+      const alpha = 1 - Math.exp(-elapsed / 45);
+      displayedRef.current += (targetPosition - displayedRef.current) * alpha;
+      needle.style.left = `${displayedRef.current}%`;
+      frame = requestAnimationFrame(animate);
+    };
+
+    frame = requestAnimationFrame(animate);
+    return () => cancelAnimationFrame(frame);
+  }, [active]);
+
+  return ref;
 }
 
 function formatCents(value: number) {
