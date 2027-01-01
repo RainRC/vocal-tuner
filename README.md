@@ -17,6 +17,8 @@ output is still deferred.
 
 **Demo 3 installer:** [v0.4.0-demo3](https://github.com/RainRC/vocal-tuner/releases/tag/v0.4.0-demo3)
 
+**Demo 4 installer:** [v0.5.0-demo4](https://github.com/RainRC/vocal-tuner/releases/tag/v0.5.0-demo4)
+
 ## Demo 4 features
 
 - Main window rebuilt as a native-style sidebar + detail layout; no floating
